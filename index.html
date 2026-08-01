@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso QR a Puerta</title>
+    <!-- Librería para escanear QR -->
+    <script src="https://unpkg.com"></script>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; background: #f0f2f5; padding: 20px; }
+        #reader { width: 100%; max-width: 400px; margin: auto; background: white; border-radius: 8px; padding: 10px; }
+        #resultado { margin-top: 20px; font-size: 18px; font-weight: bold; color: #333; }
+        .btn { padding: 12px 24px; background: #007bff; color: white; border: none; border-radius: 5px; font-size: 16px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h2>Escáner de Acceso</h2>
+    <div id="reader"></div>
+    <div id="resultado">Esperando código QR...</div>
+
+    <script>
+        // CONFIGURACIÓN: Cambia por la IP de tu ESP32 o tu dominio local
+        const esp32_ip = "http://192.168.1.100"; 
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // Detiene el escáner para evitar múltiples envíos
+            html5QrcodeScanner.clear();
+            document.getElementById('resultado').innerText = "Enviando código: " + decodedText;
+
+            // Envía el código QR al ESP32 mediante una petición HTTP POST
+            fetch(`${esp32_ip}/abrir`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'codigo=' + encodeURIComponent(decodedText)
+            })
+            .then(response => response.text())
+            .then(data => {
+                document.getElementById('resultado').innerHTML = `<span style="color:green;">${data}</span>`;
+                reiniciarEscaner();
+            })
+            .catch(error => {
+                document.getElementById('resultado').innerHTML = `<span style="color:red;">Error de conexión con la puerta</span>`;
+                reiniciarEscaner();
+            });
+        }
+
+        function reiniciarEscaner() {
+            setTimeout(() => {
+                document.getElementById('resultado').innerText = "Esperando código QR...";
+                html5QrcodeScanner.render(onScanSuccess);
+            }, 3000); // Reinicia el escáner a los 3 segundos
+        }
+
+        // Inicia el escáner al cargar la página
+        const html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+        html5QrcodeScanner.render(onScanSuccess);
+    </script>
+</body>
+</html>
